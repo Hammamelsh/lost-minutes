@@ -4,12 +4,28 @@ One page, kept current. What is running, what is verified, what is not, and what
 
 | | |
 |---|---|
-| **Commit** | **`a6996e8`**, deployed 9 October 2026, 18:23 UTC: the Operations wording made true, a link preview, and the records of the arrival confirmation; `b7af0f0` kept for rollback. The collector runs the pipeline of `1155e2f` with `554ea20`'s notes, which reach the served Operations record at its next nightly rebuild. The running release carries its own stamp in `RELEASE` on the server and in the feedback report |
+| **Commit** | The commit of 28 December 2026 that added this line: the server's disk and memory bounded, and alerts to the owner (backlog 54). The running release carries its own stamp in `RELEASE` on the server and in the feedback report |
 | **Build stamp on the page** | commit + build minute, in the feedback report and `lib/build.ts` |
 | **Public address** | **https://lost-minutes.duckdns.org** — a lasting address since 20 September 2026 (a free DuckDNS subdomain, Let's Encrypt) |
 | **Deployment status** | **hosted**: Hetzner CX23, Helsinki, no paid backups; `deploy/publish.sh` deploys, `deploy/rollback.sh` puts the previous release back |
 | **Collection** | continuous, under systemd on that server, with a watchdog and the nightly timetable and evaluation timers |
 | **Verdict** | **Ready for invited beta testing.** Everything is verified in Chromium emulation against fixtures and the real site; nothing yet on a phone in hand, which is the next step |
+
+## 28 December: the disk filled, and what stops it happening again (backlog 54)
+
+**From the owner:** the site had a problem; find it, fix it so it does not happen again, and be told in future.
+
+- **The outage.** Nothing was collected from 20 December, 03:36 UTC, to 28 December, 14:11 UTC. Those days cannot be
+  recovered: the feed has no history. The timetables had not been rebuilt since 24 October.
+- **Why.** Raw responses never deleted (20.6 GB), one index over 103 million observations outgrowing the collector's
+  1 GB, and a view that made the nightly rebuild spill about 7 GB. The watchdog reported it only to a log.
+- **Now.** Disk 100% → 24% used; the warehouse 9.5 GB → 1.4 GB with 83 older days in 2.0 GB of verified Parquet; raw
+  responses deleted after 14 days; timetable downloads off the position loop; a check from GitHub every half hour that
+  opens an issue for the owner.
+- **Verified.** On the server's own data, copied to the owner's machine first: 377,697 raw files matching their hashes,
+  and the same 102,921,048 rows and hash before and after. On the server: 102,935,412 observations on both sides of the
+  swap, collection paused 10 s; the rebuild (620 patterns) and the evaluation both succeeded; a test alert was opened,
+  assigned and closed. Node 359, Python 209. No page code changed, so the browser suite was not run.
 
 ## 9 October: ready to share: the confirmation read, the Operations record made true, a link preview (deployed as `a6996e8`)
 

@@ -19,6 +19,7 @@ import io
 import hashlib
 import json
 import os
+import queue
 import re
 import signal
 import sys
@@ -297,6 +298,51 @@ def collect_timetables(con, run_id, urls, directory, log=emit, fetch_fn=None, si
     return stored
 
 
+class TimetableDownloads:
+    """The hourly timetable downloads, off the position loop.
+
+    They ran inside it, before the first position of every run and once an hour after. With the timetable server slow on
+    28 December 2026 (one download timed out, another answered with an error page), a restarted collector published
+    nothing for about three minutes. The thread only downloads: every warehouse write stays on the collector's own thread.
+    """
+
+    def __init__(self, fetch_fn=None, size_fn=None):
+        self.fetch_fn, self.size_fn = fetch_fn, size_fn
+        self.done = queue.SimpleQueue()
+        self.thread = None
+
+    def start(self, urls):
+        """Begin a round, unless the last one is still going."""
+        if self.thread is not None and self.thread.is_alive():
+            return False
+        self.thread = threading.Thread(target=self._download, args=(tuple(urls),), daemon=True)
+        self.thread.start()
+        return True
+
+    def _download(self, urls):
+        for url in urls:
+            size, answer = (self.size_fn or timetable_size)(url), None
+            if size is None or size <= MAX_TIMETABLE_BYTES:
+                try:
+                    answer = (self.fetch_fn or fetch)(url)
+                except Exception as error:  # noqa: BLE001 - handed to the collector, which logs it by type
+                    answer = error
+            self.done.put((url, size, answer))
+
+    def record(self, con, run_id, directory, log=emit):
+        """Store at most one finished download, so a position cycle never waits on more than one file's checks."""
+        try:
+            url, size, answer = self.done.get_nowait()
+        except queue.Empty:
+            return []
+
+        def answered(_url):
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        return collect_timetables(con, run_id, [url], directory, log, fetch_fn=answered, size_fn=lambda _url: size)
+
+
 # The time the feed says it built its response (SIRI's ServiceDelivery ResponseTimestamp), which splits a report's
 # age on arrival here into the part before the feed answered and the part between its answer and our receipt.
 RESPONSE_TIMESTAMP = re.compile(rb'<(?:[A-Za-z0-9]+:)?ResponseTimestamp>\s*([^<\s]{10,40})\s*<')
@@ -373,6 +419,7 @@ def collect(minutes=10.0, interval=POLL_DEFAULT, bbox=MANCHESTER_BBOX, timetable
     cycle = failures = 0
     previous_digest = None
     last_timetable = None
+    downloads = TimetableDownloads()
     newest = {}
     summary = {'cycles': 0, 'changed': 0, 'repeats': 0, 'failures': 0, 'loaded': 0}
     try:
@@ -385,9 +432,8 @@ def collect(minutes=10.0, interval=POLL_DEFAULT, bbox=MANCHESTER_BBOX, timetable
             timing = {'cycle': cycle}
             requested_at = datetime.now(timezone.utc)
             if timetable_urls and (last_timetable is None or started - last_timetable >= TIMETABLE_EVERY):
-                collect_timetables(con, run_id, timetable_urls, live_dir, log)
+                downloads.start(timetable_urls)
                 last_timetable = started
-                laps.lap('timetables')
 
             try:
                 body, status, _ = fetch_fn(url)
@@ -474,6 +520,9 @@ def collect(minutes=10.0, interval=POLL_DEFAULT, bbox=MANCHESTER_BBOX, timetable
                 laps.lap('publish')
                 timing.update(publication=published['timings'], publishedAtMs=published['publishedAtMs'],
                               stampToWrittenMs=published['stampToWrittenMs'])
+            # After the publication, so a timetable never delays the positions it was downloaded beside.
+            if downloads.record(con, run_id, live_dir, log):
+                laps.lap('timetables')
             log({**timing, 'ms': laps.ms})
             _check_stop()
             # Bounded exponential backoff on consecutive failures, then back to normal.

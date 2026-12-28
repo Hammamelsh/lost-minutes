@@ -4,7 +4,9 @@ Working context for anyone (or any assistant) picking this up. Status words are 
 strictly: **Implemented** exists in the code, **Verified** has an executed check behind it,
 **Planned** does not exist yet, **Unknown** has not been established.
 
-Last updated: 9 October 2026, evening (ready to share: five unattended days read from the server, all well; the
+Last updated: 28 December 2026 (the server's disk filled and collection stopped for eight days: raw responses now deleted
+after 14 days, observations older than 16 days in verified Parquet, `pipeline/archive.py`, and alerts to the owner from
+`.github/workflows/watch.yml`; backlog 54). Before that, 9 October 2026, evening (ready to share: five unattended days read from the server, all well; the
 arrival evaluation's confirmation week read once, both directions failing, so predictions stay off; the Operations view
 and record no longer calling the live server an archive replay on a local machine; a link preview card; deployed as
 `a6996e8`). Before that, 5 October 2026, early (the first look and the way to the engineering, from an audit the owner approved
@@ -40,6 +42,12 @@ server held to a memory ceiling, with a wrapper for deliberate jobs; every repos
 true, and said on touch; a collector stop that DuckDB could swallow, now acted on; the obsolete preview
 tunnel stopped: `bf33c80`). Before that, 26 September, afternoon: the fleet's two jumps traced to a
 journey change and fixed, and the view from above kept private behind a password, `4d1f586`.
+
+- **28 December — the disk filled, and what stops it happening again** (`docs/RELEASE.md`, top; backlog 54).
+  - No collection from 20 December, 03:36 UTC, to 28 December, 14:11 UTC; no timetable rebuild after 24 October.
+  - The warehouse holds the last 16 days; older days are in `data/archive/observations/*.parquet` and still count in every
+    total. Read both for anything over the whole history.
+  - `deploy/README.md`, "When an alert arrives", is the runbook; `deploy/backup.sh` is still run by hand.
 
 - **9 October, evening — ready to share** (`docs/RELEASE.md`, top; backlog 40, 53; opportunity 80).
   - **From the owner:** check what can be checked and make it ready to post on LinkedIn.

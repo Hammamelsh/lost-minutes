@@ -679,6 +679,44 @@ class TimetableDownloadTests(unittest.TestCase):
             self.assertEqual(len(list((Path(directory) / 'timetables-rejected').glob('*.bin.gz'))), 1, 'the bytes kept apart')
 
 
+@unittest.skipUnless(HAS_DUCKDB, 'DuckDB not installed; see requirements.txt')
+class TimetablesOffThePositionLoopTests(unittest.TestCase):
+    def test_a_download_that_hangs_delays_no_position_and_is_kept_when_it_ends(self):
+        # 28 December 2026: four slow downloads ran before the first position, and a restart froze the map for minutes.
+        import threading
+        from unittest import mock
+        from pipeline import collect as module
+        release, ticks, logged, seen = threading.Event(), [0.0], [], []
+        root = Path(tempfile.mkdtemp(prefix='lost-minutes-timetables-'))
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        self.addCleanup(release.set)
+
+        def slow(url):
+            release.wait(20)
+            return b'not a zip', 200, 'text/html'
+
+        def positions(_url):
+            seen.append(len(seen))
+            return siri_document([bus(at(-5 + len(seen)))]), 200, 'application/xml'
+
+        def sleep(seconds):
+            ticks[0] += seconds
+            if len(seen) == 2:          # two cycles published with the download still hanging: now let it end
+                self.assertFalse(any('timetable' in entry for entry in logged))
+                release.set()
+                downloads.thread.join(20)
+        downloads = module.TimetableDownloads(fetch_fn=slow, size_fn=lambda _url: None)
+        with mock.patch.object(module, 'TimetableDownloads', return_value=downloads):
+            result = module.collect(minutes=1.3, interval=20, root=root, db_path=root / 'w.duckdb', api_key='k',
+                                    timetable_urls=['https://example.org/t'], fetch_fn=positions,
+                                    clock=lambda: ticks[0], sleep=sleep, log=logged.append)
+        self.assertEqual(result['failures'], 0)
+        published = [i for i, entry in enumerate(logged) if 'publication' in entry]
+        recorded = [i for i, entry in enumerate(logged) if entry.get('timetable') == 'rejected']
+        self.assertEqual(len(recorded), 1)
+        self.assertGreater(recorded[0], published[1], 'two publications came first')
+
+
 class UnavailableDiagnosisTests(unittest.TestCase):
     """Why there is no live data must come from state, not from an assumption."""
 

@@ -1305,6 +1305,11 @@ spill at most 3 GB; the evaluation's copy of the warehouse is skipped where room
 every total equal; under the server's limits the rebuild took 64 s and a night's archive 12 s, neither spilling.
 `tests/test_archive.py` (4), `tests/test_disk_safeguards.py` (9).
 
+**Found while checking the fix:** the collector downloaded its four timetables before its first position, and hourly
+inside the position loop. With the timetable server slow that day, a restart published nothing for about three minutes.
+The downloads now run beside the loop (`TimetableDownloads` in `pipeline/collect.py`), and every warehouse write stays on
+the collector's own thread.
+
 **Left:** the archive grows about 9 GB a year, and the alert at 75% is what will say so. Off-server copies are still made by
 hand (`deploy/backup.sh`).
 

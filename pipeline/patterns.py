@@ -740,10 +740,13 @@ def build(root=ROOT, db_path=None, lines=None, coverage='observed', max_lines=No
         ensure_schema(con)
         stops_in_area = {r[0] for r in con.execute('SELECT atco_code FROM stop').fetchall()}
         observed = {(operator, route): int(count) for operator, route, count in con.execute("""
-            SELECT o.operator, o.route, count(*) FROM v_publishable_observation o
-            JOIN raw_source r ON r.source_sha256 = o.source_sha256
-            WHERE r.source_kind = 'live_positions' AND o.route <> 'Unspecified'
-            GROUP BY 1, 2""").fetchall()}
+            SELECT operator, route, sum(n) FROM (
+                SELECT o.operator, o.route, count(*) AS n FROM v_publishable_observation o
+                JOIN raw_source r ON r.source_sha256 = o.source_sha256
+                WHERE r.source_kind = 'live_positions' GROUP BY 1, 2
+                UNION ALL
+                SELECT operator, route, sum(row_count) FROM archived_service GROUP BY 1, 2)
+            WHERE route <> 'Unspecified' GROUP BY 1, 2""").fetchall()}
         held = {(entry['operator'], entry['line']) for entry in entries}
         if lines:
             wanted = {line.strip() for line in lines if line.strip()}

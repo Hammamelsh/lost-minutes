@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily raw-capture retention for Lost Minutes (enable only once the policy is approved)
+Description=Daily raw-capture retention for Lost Minutes
 
 [Timer]
 OnCalendar=*-*-* 04:20:00 Europe/London

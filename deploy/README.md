@@ -14,7 +14,9 @@ What runs on the server:
 | Timetable patterns and stop boards | rebuilt nightly at 03:40 London time (collection pauses for a few minutes: one writer) | `systemd/lost-minutes-refresh.*` |
 | Arrival evaluation | nightly at 04:10 London time, on a copy of the warehouse; scores the frozen estimator and publishes nothing to passengers | `systemd/lost-minutes-arrival-eval.*` |
 | Watchdog | every 5 minutes, a collector that has not published for 10 minutes is restarted | `systemd/lost-minutes-health.*`, `check-health.sh` |
-| Raw-capture retention | installed, **off** until the 14-day policy is approved | `systemd/lost-minutes-retention.*` |
+| Raw-capture retention | nightly at 04:20, raw position responses older than 14 days are deleted; timetables are never touched (on since 28 December 2026) | `systemd/lost-minutes-retention.*` |
+| Observation archive | in the nightly rebuild: days older than 16 move from the warehouse to verified Parquet files in `data/archive/observations/` | `pipeline/archive.py` |
+| Alerts | every half hour from GitHub, not from this server: an issue assigned to the owner when the site has a problem, closed when it is well | `../.github/workflows/watch.yml`, `../scripts/check-site.py` |
 
 ## Steps
 
@@ -66,6 +68,24 @@ that nothing outside the site is reachable.
 Only the server can show: the certificate being issued and renewed, the collector running under
 systemd with the real key, the nightly rebuild and the watchdog firing, and the site from a phone
 on mobile data.
+
+## When an alert arrives
+
+The issue says which of these it is.
+
+| It says | First look | Usual fix |
+|---|---|---|
+| Bus positions stopped updating | `ssh <server> journalctl -u lost-minutes-collector -n 50` | the log's last error; the watchdog has already been restarting it |
+| The disk is 75% or more full | `ssh <server> sudo du -xh -d3 /srv \| sort -rh \| head` | is the 04:20 cleanup running (`systemctl list-timers`); the archive can be copied off and removed; or a larger disk |
+| The timetable rebuild has not succeeded | `ssh <server> journalctl -u lost-minutes-refresh -n 50` | the failing step is the last one named |
+| The national feed has not answered | nothing here is broken | wait; it closes itself |
+| The certificate has not renewed | `ssh <server> journalctl -u caddy -n 50` | the domain must still point at this server |
+
+`deploy/backup.sh <server>` copies the raw responses, the timetables and the archive to your machine. Run it now and then: the
+server has no paid backups, and this is the only other copy.
+
+GitHub pauses the schedule after 60 days without a commit and emails first; *Actions → watch → Enable* restarts it. To
+send yourself a test alert: *Actions → watch → Run workflow → Send a test alert*.
 
 ## Notes
 

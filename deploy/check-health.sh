@@ -25,6 +25,24 @@ LIVE="$ROOT/public/data/live.json"
 MAX_AGE="${LM_MAX_PUBLICATION_AGE:-600}"
 PING="${LM_HEALTH_PING_URL:-}"
 
+# How full the disk is, for the outside check (scripts/check-site.py), written on every run whatever else is wrong. On a
+# full disk the write fails, the file goes stale, and the outside check reports that. A restart cannot free a disk, so
+# this only says so.
+DISK_WARN="${LM_DISK_WARN_PERCENT:-75}"
+HEALTH="$ROOT/public/data/health.json"
+read -r used_percent free_mb <<<"$(df -Pm "$ROOT" | awk 'NR==2 {sub(/%/,"",$5); print $5, $4}')"
+if (( used_percent >= DISK_WARN )); then
+  echo "low disk: ${used_percent}% used, ${free_mb} MB free (warns at ${DISK_WARN}%)"
+fi
+if printf '{"schemaVersion":1,"checkedAt":"%s","diskUsedPercent":%d,"diskFreeMB":%d}\n' \
+     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$used_percent" "$free_mb" 2>/dev/null > "$HEALTH.part"; then
+  chmod 0644 "$HEALTH.part"
+  mv -f "$HEALTH.part" "$HEALTH"
+else
+  rm -f "$HEALTH.part"
+  echo "could not write $HEALTH: is the disk full?"
+fi
+
 # published epoch, feed state, and the age of the newest vehicle report, from the file itself.
 read -r published state newest <<<"$(python3 - "$LIVE" <<'PY' 2>/dev/null || echo "0 unreadable -1"
 import datetime, json, sys

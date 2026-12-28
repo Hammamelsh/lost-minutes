@@ -22,12 +22,14 @@ ExecStart=/srv/lost-minutes/app/.venv/bin/python -m pipeline.jobs step refresh -
 # the catalogue is not — they are the server's own, from what the server itself holds.
 ExecStart=/srv/lost-minutes/app/.venv/bin/python -m pipeline.jobs step refresh -- /srv/lost-minutes/app/.venv/bin/python -m pipeline.departures publish
 ExecStart=/srv/lost-minutes/app/.venv/bin/python -m pipeline.jobs step refresh -- /srv/lost-minutes/app/.venv/bin/python -m pipeline.run status
+# Days older than 16 leave the warehouse for verified Parquet files, so the collector's index stays the size it can hold.
+ExecStart=/srv/lost-minutes/app/.venv/bin/python -m pipeline.jobs step refresh -- /srv/lost-minutes/app/.venv/bin/python -m pipeline.archive run
 # A consistent copy of the warehouse for the arrival evaluation, taken here because the collector
 # is already stopped for the rebuild. The evaluation then reads the copy and leaves collection alone.
 # It was measured at 0.16 s for 50 MB; the warehouse was 1.15 GB on 28 September 2026 and grows with
 # the history kept, so the copy is timed as a step like the others (the rebuild's whole pause was
-# 4 min 10 s to 4 min 29 s on 25-27 September).
-ExecStart=/srv/lost-minutes/app/.venv/bin/python -m pipeline.jobs step refresh -- /bin/cp -f /srv/lost-minutes/app/data/warehouse/lost-minutes.duckdb /srv/lost-minutes/app/data/evaluation/snapshot.duckdb
+# 4 min 10 s to 4 min 29 s on 25-27 September). It is skipped, and says so, where it would leave the disk short.
+ExecStart=/srv/lost-minutes/app/.venv/bin/python -m pipeline.jobs step refresh -- /srv/lost-minutes/app/deploy/snapshot-warehouse.sh
 ExecStopPost=+/bin/systemctl start lost-minutes-collector.service
 ExecStopPost=-/srv/lost-minutes/app/.venv/bin/python -m pipeline.jobs finish refresh
 TimeoutStartSec=30min

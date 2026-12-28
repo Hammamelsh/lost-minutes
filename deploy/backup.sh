@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Pull the two things on the server that cannot be collected twice, onto this machine.
+# Pull what the server holds that cannot be collected twice, onto this machine: the raw responses, the timetable
+# versions, and the archive of older observations.
 #
 #   deploy/backup.sh deploy@your-server [destination]
 #
 # Run from this checkout. Default destination: ../lost-minutes-backup, outside the repository.
 #
-# Why only these two. The site and the pipeline are in Git. The DuckDB warehouse is rebuilt from
+# Why only these. The site and the pipeline are in Git. The DuckDB warehouse is rebuilt from
 # the raw captures it was loaded from. But:
 #
 #   data/live-capture/            raw SIRI-VM responses. The feed has no history: a day lost is
@@ -30,5 +31,7 @@ echo "pulling raw captures and timetable versions from $TARGET into $DEST"
 # the point of a copy here is to outlive that.
 rsync -az --info=stats1 --ignore-existing \
   "$TARGET:/srv/lost-minutes/app/data/live-capture/" "$DEST/live-capture/"
+rsync -az --info=stats1 --ignore-existing \
+  "$TARGET:/srv/lost-minutes/app/data/archive/" "$DEST/archive/" || echo "no archive pulled"
 printf 'pulled %s\nfrom %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$TARGET" > "$DEST/LAST_PULL"
 du -sh "$DEST" | sed 's/^/held here: /'

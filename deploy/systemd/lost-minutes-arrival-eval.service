@@ -31,6 +31,8 @@ ExecStart=/srv/lost-minutes/app/.venv/bin/python -m pipeline.jobs step arrival-e
 # Read the criteria on the confirmation days, once they are all scored; the page reads the verdict. A passing
 # scope is shown only once deploy/arrival-release-approval.json names it field for field.
 ExecStart=/srv/lost-minutes/app/.venv/bin/python -m pipeline.jobs step arrival-eval -- /srv/lost-minutes/app/.venv/bin/python scripts/arrival-release-check.py --out public/data/arrival-release.json --approval deploy/arrival-release-approval.json
+# The copy is as large as the warehouse and is made again every night: never left on the disk between runs.
+ExecStopPost=-/bin/rm -f /srv/lost-minutes/app/data/evaluation/snapshot.duckdb /srv/lost-minutes/app/data/evaluation/snapshot.duckdb.wal
 ExecStopPost=-/srv/lost-minutes/app/.venv/bin/python -m pipeline.jobs finish arrival-eval
 TimeoutStartSec=20min
 Environment=LM_DB_MEMORY_LIMIT=1GB

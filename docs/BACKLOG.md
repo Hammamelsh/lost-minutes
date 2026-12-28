@@ -1274,6 +1274,40 @@ record's notes change at the next nightly rebuild, which writes it; the view's l
 **Verified:** `tests/test_operations_notes.py` (4), `tests/operations.test.mjs` (`runKinds`), and an
 `operations-jobs.spec` check serving a record of live runs (both profiles). Opportunity 80 has the pattern.
 
+## 54. The server filled its disk, and nobody was told — fixed 28 December 2026
+
+**Found** by the owner: the site was up and eight days out of date. From the server's logs and records:
+
+| When | What |
+|---|---|
+| 24 October | the last timetable rebuild that succeeded; every night after it failed |
+| by 30 November | on most days the collector ran out of memory some 20 to 30 times and restarted |
+| 10–11 December | no disk left for temporary files; hundreds of restarts a day |
+| 20 December, 03:36 UTC | the last publication before the owner noticed. 20 to 28 December was not collected and cannot be |
+
+**Three causes, one of them ours to have seen.**
+- Raw responses were to be kept 14 days, but the cleanup had been left off awaiting approval: 20.6 GB of a 38 GB disk.
+  On 9 October the disk was read at 34% and its growth was not worked out.
+- The warehouse kept every observation under one primary key: 103 million rows, 9.2 GB, most of it index, for a
+  collector held to 1 GB.
+- `v_publishable_observation` was a correlated `NOT EXISTS`. In the nightly rebuild's join it wrote about 7 GB of
+  temporary files and failed; written as an `ANTI JOIN` it takes 2 s and writes none.
+
+The watchdog reported it every five minutes, to a log.
+
+**Now:** the 14-day cleanup runs, on positions only (as written it would also have deleted timetables still in use);
+days older than 16 move to verified Parquet files (`pipeline/archive.py`) and still count in every total; a query may
+spill at most 3 GB; the evaluation's copy of the warehouse is skipped where room is short and deleted after use; and
+`watch.yml` checks the site from outside every half hour and opens an issue for the owner.
+
+**Checked on the server's own data, copied here first:** 377,697 raw files each matching the SHA-256 in its name; the
+9.2 GB warehouse became 1.16 GB and 83 Parquet files of 2.0 GB, together the same 102,921,048 rows and the same hash,
+every total equal; under the server's limits the rebuild took 64 s and a night's archive 12 s, neither spilling.
+`tests/test_archive.py` (4), `tests/test_disk_safeguards.py` (9).
+
+**Left:** the archive grows about 9 GB a year, and the alert at 75% is what will say so. Off-server copies are still made by
+hand (`deploy/backup.sh`).
+
 ## Explicitly not doing
 - Spark, Kafka, a warehouse cluster or an orchestration platform for a dataset this size.
 - An AI feature added to claim AI engineering. A model earns its place or stays out.

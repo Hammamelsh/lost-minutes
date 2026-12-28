@@ -122,6 +122,25 @@ CREATE TABLE IF NOT EXISTS observation (
     PRIMARY KEY ({IDENTITY_SQL})
 );
 
+-- Days of observations moved to Parquet (pipeline/archive.py). Their rows are counted from here from then on.
+CREATE TABLE IF NOT EXISTS observation_archive (
+    file_name        TEXT PRIMARY KEY,
+    received_day     DATE NOT NULL,
+    row_count        BIGINT NOT NULL,
+    publishable_rows BIGINT NOT NULL,
+    byte_size        BIGINT NOT NULL,
+    archived_at      TIMESTAMPTZ NOT NULL
+);
+
+-- The services those files saw running, so a bus not seen lately (a school service in the holidays) keeps its timetable.
+CREATE TABLE IF NOT EXISTS archived_service (
+    file_name TEXT NOT NULL,
+    operator  TEXT NOT NULL,
+    route     TEXT NOT NULL,
+    row_count BIGINT NOT NULL,
+    PRIMARY KEY (file_name, operator, route)
+);
+
 CREATE TABLE IF NOT EXISTS observation_conflict (
     operator            TEXT NOT NULL,
     vehicle             TEXT NOT NULL,
@@ -231,13 +250,15 @@ CREATE TABLE IF NOT EXISTS validation_check (
 
 # Conflicted identities stay in `observation` as evidence but are withheld from anything
 # published. Suppression is recorded, never silent.
+#
+# Written as a join, not as NOT EXISTS: the two return the same rows (every identity column is NOT NULL), but joined to
+# raw_source, DuckDB 1.5.5 answered the correlated form by building over the whole history. At the nightly rebuild's
+# 512 MB, on the server's 103 million rows of December 2026, that wrote about 7 GB of temporary files and still failed;
+# this form took 2 s and wrote none (backlog 54).
 VIEWS = f"""
 CREATE OR REPLACE VIEW v_publishable_observation AS
 SELECT o.* FROM observation o
-WHERE NOT EXISTS (
-    SELECT 1 FROM observation_conflict c
-    WHERE {' AND '.join(f'c.{col} = o.{col}' for col in IDENTITY)}
-);
+ANTI JOIN observation_conflict c USING ({IDENTITY_SQL});
 
 CREATE OR REPLACE VIEW v_run_totals AS
 SELECT r.run_id, r.mode, r.status, r.is_historical, r.started_at, r.finished_at,
@@ -273,6 +294,9 @@ def connect(db_path=DEFAULT_DB):
     # database rather than failing. LM_DB_MEMORY_LIMIT and LM_DB_THREADS override it; the pattern
     # build's own peak is mostly parsed XML in Python and is not affected by either.
     con.execute(f"SET memory_limit='{os.environ.get('LM_DB_MEMORY_LIMIT', '1GB')}'")
+    # What a query may spill. DuckDB's default is 90% of the free disk, so one bad plan could take the server's whole
+    # disk and stop the collector with it (November and December 2026). Over this the query fails, and says so.
+    con.execute(f"SET max_temp_directory_size='{os.environ.get('LM_DB_TEMP_LIMIT', '3GB')}'")
     threads = os.environ.get('LM_DB_THREADS')
     if threads:
         con.execute(f'SET threads={int(threads)}')
@@ -607,13 +631,13 @@ def warehouse_totals(con):
           (SELECT COALESCE(sum(activities_in_area), 0) FROM first_pass),
           (SELECT COALESCE(sum(outside_area), 0) FROM first_pass),
           (SELECT COALESCE(sum(rejected_records), 0) FROM first_pass),
-          (SELECT count(*) FROM observation),
+          (SELECT count(*) FROM observation) + (SELECT COALESCE(sum(row_count), 0) FROM observation_archive),
           (SELECT count(*) FROM (SELECT DISTINCT {IDENTITY_SQL} FROM observation_conflict)),
           (SELECT COALESCE(sum(conflicting_observations), 0) FROM first_pass),
-          (SELECT count(*) FROM v_publishable_observation),
-          (SELECT count(*) FROM observation o WHERE EXISTS (
-               SELECT 1 FROM observation_conflict c
-               WHERE c.operator = o.operator AND c.vehicle = o.vehicle AND c.route = o.route AND c.direction = o.direction AND c.journey_ref = o.journey_ref AND c.observed_at_ms = o.observed_at_ms))
+          (SELECT count(*) FROM v_publishable_observation)
+              + (SELECT COALESCE(sum(publishable_rows), 0) FROM observation_archive),
+          (SELECT count(*) FROM observation o SEMI JOIN observation_conflict c USING ({IDENTITY_SQL}))
+              + (SELECT COALESCE(sum(row_count - publishable_rows), 0) FROM observation_archive)
     """).fetchone()
     keys = ['rawSources', 'sourcesProcessed', 'activitiesTotal', 'activitiesInArea',
             'outsideArea', 'rejectedRecords', 'storedObservations', 'conflictIdentities',

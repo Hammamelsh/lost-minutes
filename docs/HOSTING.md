@@ -64,12 +64,15 @@ protecting the origin, not about correctness.
 
 ## Retention
 
-- Raw position captures: keep **14 days** (~1.9 GB), then delete. They are reproducible
+*Approved by the owner and switched on, 28 December 2026, after the disk filled (backlog 54).*
+
+- Raw position captures: keep **14 days** (about 3 GB as measured, not the 1.9 GB first estimated), then delete. They are reproducible
   evidence for recent publications, not an archive we are obliged to keep.
 - Timetable versions: keep every distinct content hash. They are ~10 MB each and change
   rarely, and they are the record of what the schedule said at the time.
-- DuckDB observations, runs, cycles, quarantine and publications: keep indefinitely for now;
-  revisit once a month of real growth has been measured rather than estimated.
+- DuckDB observations: the last 16 days in the warehouse, and every older day in a verified Parquet file, about 25 MB a
+  day against about 100 MB in the warehouse (measured over 91 days, 103 million rows).
+- DuckDB runs, cycles, quarantine and publications: keep indefinitely.
 - Published snapshots in `data/published/`: keep 7 days of rejected candidates for
   inspection; keep every successful publication's metadata in the warehouse regardless.
 

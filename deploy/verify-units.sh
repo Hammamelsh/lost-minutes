@@ -27,9 +27,9 @@ fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/srv/lost-minutes/app/.venv/bin" "$scratch/srv/lost-minutes/app/deploy" \
-         "$scratch/srv/lost-minutes/app/data/live-capture" "$scratch/srv/lost-minutes/app/public/data" \
+         "$scratch/srv/lost-minutes/app/data/live-capture/positions" "$scratch/srv/lost-minutes/app/public/data" \
          "$scratch/etc/lost-minutes" "$scratch/etc/systemd/system" "$scratch/usr/bin" "$scratch/bin"
-for exe in srv/lost-minutes/app/.venv/bin/python srv/lost-minutes/app/deploy/check-health.sh usr/bin/find bin/systemctl bin/cp; do
+for exe in srv/lost-minutes/app/.venv/bin/python srv/lost-minutes/app/deploy/check-health.sh srv/lost-minutes/app/deploy/snapshot-warehouse.sh usr/bin/find bin/systemctl bin/rm; do
   printf '#!/bin/sh\n' > "$scratch/$exe"; chmod +x "$scratch/$exe"
 done
 touch "$scratch/etc/lost-minutes/collector.env"

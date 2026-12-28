@@ -34,6 +34,8 @@ public/data/arrival-release.json
 # Written on the server by the nightly jobs themselves (pipeline/jobs.py, 28 September 2026): each
 # attempt, how it ended and the last success. A deploy's --delete would take the record away.
 public/data/jobs.json
+# Written on the server every five minutes by the watchdog (deploy/check-health.sh): how full its disk is.
+public/data/health.json
 # Built nightly on the server beside the catalogue (lost-minutes-refresh): one scheduled departure
 # board per boarding point, and the operating rules they share. About 23 MB here; sending it would
 # put this machine's timetable over the server's own, which is the fault of 21 September 2026 again.

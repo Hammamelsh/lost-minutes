@@ -8,7 +8,7 @@
 # Installs Caddy (from its own repository) and Python, creates the service user, the virtual
 # environment, the systemd units and the firewall rules, and starts the web server. It never writes
 # a key: it stops and asks for /etc/lost-minutes/collector.env to be filled in before collection
-# starts. Raw-capture retention is installed but not enabled (docs/HOSTING.md).
+# starts. Raw position captures are kept 14 days (docs/HOSTING.md).
 set -euo pipefail
 APP=/srv/lost-minutes/app
 cd "$APP"
@@ -54,7 +54,7 @@ install -m 0644 deploy/systemd/lost-minutes-*.service deploy/systemd/lost-minute
 install -d /etc/systemd/system/user-.slice.d
 install -m 0644 deploy/systemd/user-.slice.d/lost-minutes.conf /etc/systemd/system/user-.slice.d/lost-minutes.conf
 chmod 0755 deploy/server-job.sh
-chmod 0755 deploy/check-health.sh
+chmod 0755 deploy/check-health.sh deploy/snapshot-warehouse.sh
 
 ufw allow OpenSSH
 ufw allow 80/tcp
@@ -106,7 +106,7 @@ if needs_bootstrap stop; then
   runuser -u lostminutes -- "$APP/.venv/bin/python" -m pipeline.stops import
 fi
 
-systemctl enable --now lost-minutes-collector.service lost-minutes-refresh.timer lost-minutes-health.timer lost-minutes-arrival-eval.timer
+systemctl enable --now lost-minutes-collector.service lost-minutes-refresh.timer lost-minutes-health.timer lost-minutes-arrival-eval.timer lost-minutes-retention.timer
 
 if needs_bootstrap service_pattern; then
   echo "First run: building the timetable catalogue. This takes a few minutes and pauses collection."

@@ -165,7 +165,9 @@ def build_operations(con, replay_target=REPLAY_TARGET):
             ' FROM v_publishable_observation',
             [window_start - LEAD_MS, window_end + LAG_MS,
              window_start - LEAD_MS, window_end + LAG_MS]).fetchone()
-        inside_window, outside_window = int(inside_window), int(outside_window)
+        # Archived days (pipeline/archive.py) are live collection, never the recorded sample's window.
+        archived = con.execute('SELECT COALESCE(sum(publishable_rows), 0) FROM observation_archive').fetchone()[0]
+        inside_window, outside_window = int(inside_window), int(outside_window) + int(archived)
     # What the served file actually contains, read back from disk.
     published_observations = served.get('observationCount') or 0
     source_age = None

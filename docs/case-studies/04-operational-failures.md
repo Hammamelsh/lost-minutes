@@ -17,6 +17,7 @@ record.
 | 29–30 Sep | Both nightly runs were recorded as "by hand" and Operations called them overdue: systemd 259 hands a timer's later firings the previous elapse | probe timers on the server | a run is judged by the timer's own `LastTriggerUSec`, and each record keeps what that judgement rested on |
 | 29 Sep (open) | Four of 17 evaluation runs with DuckDB loaded failed at random, 0 of 12 without | 131 later trials in seven configurations reproduced nothing | **cause unresolved**; containment kept: the scoring runs in a process that does not load DuckDB (backlog 43) |
 | 2 Oct | Two planned restarts to measure and fix publication latency (case study 2) | the collector's journal | both stopped as `interrupted` by SIGTERM, exited 0, and published again within 9 s; the last good file served meanwhile |
+| 24 Oct–28 Dec | The disk filled. Raw responses were never deleted, an index outgrew the collector's memory, and one query spilled 7 GB. Collection stopped on 20 December and nobody was told for eight days | the server's logs, and each cause re-run on a verified copy of its data | a 14-day cleanup, older days moved to verified Parquet, a bound on spilling, and a check from outside that opens an issue (backlog 54) |
 
 ## Patterns that held
 
